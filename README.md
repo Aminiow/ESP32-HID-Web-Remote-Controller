@@ -1,4 +1,4 @@
-# ESP32-HID-Web-Remote-Controller — V10.0.0
+# ESP32-HID-Web-Remote-Controller — V10.0.1
 
 **ESP32‑S3 Wi‑Fi → USB HID bridge with web‑based mouse/keyboard control, captive portal, STA/AP mode, auto‑channel selection, hidden SSID, secure over‑the‑air (OTA) firmware updates with three‑tier TLS verification, consumer controls (media keys), gyro mouse support, mDNS, Wi‑Fi power management, idle sleep, and SHA‑256 verified firmware uploads.**
 
@@ -44,6 +44,69 @@ Control your computer or TV wirelessly from your phone or tablet — settings su
 - 📋 **Dynamic Version Display** – web UI shows current firmware version fetched from `/update_status`.
 - 🔒 **WebSocket hardening** – frame size limit (256 bytes), per‑client rate limiting (20 frames per 100 ms), ASCII validation.
 - 🧹 **Comprehensive cleanup** – all held keys and mouse buttons are released on WiFi disconnect, page unload, or blur.
+
+---
+
+## 🔧 What's New in v10.0.1
+
+### Critical fix — USB HID enumeration on TVs / strict hosts
+
+v10.0.0 **compiled and ran**, but many hosts (notably TVs and limited/embedded USB hosts)
+rejected the ESP32‑S3 as a **"bad USB device / not synced"** and it never enumerated as an HID
+device, so mouse/keyboard/media input did nothing. v9.0.0 enumerated correctly.
+
+Root cause: v10.0.0 changed the USB init in `setup()` relative to the proven v9 sequence:
+
+1. It overrode the USB descriptor strings before `USB.begin()`:
+   ```cpp
+   USB.manufacturerName("ESP32-Remote-HID");
+   USB.productName("ESP32-Remote-HID");
+   USB.serialNumber(String((uint32_t)ESP.getEfuseMac(), HEX).c_str());
+   ```
+   Strict / limited USB hosts frequently refuse a composite HID device whose
+   `iManufacturer` / `iProduct` / `iSerialNumber` strings differ from the TinyUSB defaults.
+2. It removed the `delay(100)` settling window after `Serial.begin()`, tightening an already
+   marginal enumeration timing.
+
+v10.0.1 **reverts `setup()` to the v9 USB init** that enumerates reliably — the custom
+`USB.*` string setters are removed and the `delay(100)` is restored:
+
+```cpp
+void setup() {
+  Serial.begin(115200);
+  delay(100);
+  LOG_INFO("ESP32 HID Controller v%s starting...", FW_VERSION_STR);
+  USB.begin();
+  Keyboard.begin();
+  Mouse.begin();
+  ConsumerControl.begin();
+  ...
+```
+
+> **Do not** add `USB.manufacturerName()` / `productName()` / `serialNumber()` before
+> `USB.begin()` again — that is what broke HID enumeration on TVs in v10.0.0.
+
+All other v10.0.0 hardening (RTC `isRtcSynced()` guard, `jsonEscape` 6× reserve, WebSocket
+frame/rate/ASCII validation, SSE teardown safety, stuck-key release on disconnect, exponential
+STA backoff, `/get_settings`, `/set_ntp`, `/set_mdns`, consumer-key whitelist, frontend fixes)
+is **unchanged**.
+
+### ⚠️ Action required before publishing v10.0.1
+
+The OTA path flashes whatever `firmware.bin` is published and does **not** verify it against the
+`version.txt` hash, so a stale binary must never be shipped under a new version. The pre‑fix
+`firmware.bin` has been **removed** from this folder. Before releasing:
+
+1. Compile `ESP32-HID-Web-Remote-Controller.ino` (board **ESP32S3 Dev Module**, USB Mode
+   **USB-OTG (TinyUSB)**, **USB CDC On Boot = Disabled**, Partition **8M with spiffs**).
+2. Generate the new SHA‑256 of the produced `.bin`:
+   - Windows: `certutil -hashfile ESP32-HID-Web-Remote-Controller.ino.bin SHA256`
+   - Linux: `sha256sum ESP32-HID-Web-Remote-Controller.ino.bin`
+3. Put the freshly built binary in this folder as `firmware.bin` and replace the placeholder in
+   `version.txt` with that hash (line 2).
+
+For a direct fix, simply flash the provided `.ino` over USB with the Arduino IDE — no build
+artifacts needed.
 
 ---
 
@@ -504,7 +567,7 @@ This prevents an attacker from pointing the OTA URL at a malicious server even i
 
 | Setting | Default | Storage |
 |---|---|---|
-| Firmware version | `10.0.0` | `#define FW_VERSION_STR` |
+| Firmware version | `10.0.1` | `#define FW_VERSION_STR` |
 | AP SSID | `ESP32-HID` | `ap_ssid` |
 | AP password | `12345678` | `ap_password` |
 | AP hidden | `true` | `WiFi.softAP(..., true)` |

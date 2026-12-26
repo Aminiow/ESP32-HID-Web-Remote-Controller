@@ -1,4 +1,4 @@
-// v10.0.0
+// v10.0.1
 // Default SSID: ESP32-HID
 // Default Password: 12345678
 // Default Setting:
@@ -126,7 +126,7 @@ String mdnsHostname = "esp32-hid";
 String mdnsDomain = "local";
 const char* DEFAULT_VER_URL = "https://github.com/Aminiow/ESP32-HID-Web-Remote-Controller/raw/refs/heads/main/version.txt";
 const char* DEFAULT_BIN_URL = "https://github.com/Aminiow/ESP32-HID-Web-Remote-Controller/raw/refs/heads/main/firmware.bin";
-#define FW_VERSION_STR "10.0.0"
+#define FW_VERSION_STR "10.0.1"
 String updateVersionUrl, updateBinUrl;
 bool updateInProgress = false, updateAvailable = false;
 String newVersion, newHash;
@@ -1878,12 +1878,13 @@ void handleGetUpdateUrls() {
 }
 void setup() {
   Serial.begin(115200);
+  delay(100);
   LOG_INFO("ESP32 HID Controller v%s starting...", FW_VERSION_STR);
-#if ESP_ARDUINO_VERSION_MAJOR >= 3
-  USB.manufacturerName("ESP32-Remote-HID");
-  USB.productName("ESP32-Remote-HID");
-  USB.serialNumber(String((uint32_t)ESP.getEfuseMac(), HEX).c_str());
-#endif
+  // NOTE: v10.0.0 overrode the USB descriptor strings (manufacturerName/productName/
+  // serialNumber) before USB.begin(). Many TV / limited USB hosts reject the device as
+  // "bad USB / not synced" when those strings differ from the TinyUSB defaults, and the
+  // removed settling delay worsened enumeration timing. Reverted to the v9 init sequence
+  // that enumerates reliably. Do NOT add custom USB.* string setters before USB.begin().
   USB.begin();
   Keyboard.begin();
   Mouse.begin();
