@@ -1,4 +1,11 @@
-# ESP32-HID-Web-Remote-Controller — V10.0.1
+# ESP32-HID-Web-Remote-Controller — V12.2.5
+
+> **Companion app:** this firmware is designed to be used together with
+> **[Android-ESP32-HID-Remote-Control](https://github.com/Aminiow/Android-ESP32-HID-Remote-Control)**
+> — the native Android remote (Wi‑Fi + BLE) for this board. The two repositories are made to work
+> together: flash the firmware here, control it from the app there. The app can also OTA‑update this
+> firmware over Wi‑Fi while preserving settings.
+
 
 **ESP32‑S3 Wi‑Fi → USB HID bridge with web‑based mouse/keyboard control, captive portal, STA/AP mode, auto‑channel selection, hidden SSID, secure over‑the‑air (OTA) firmware updates with three‑tier TLS verification, consumer controls (media keys), gyro mouse support, mDNS, Wi‑Fi power management, idle sleep, and SHA‑256 verified firmware uploads.**
 
